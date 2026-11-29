@@ -28,7 +28,11 @@ export default function Explore({ token }) {
         fetch(`${API}/applications`, { headers })
       ]);
 
-      if (opRes.status === 401 || savedRes.status === 401 || appRes.status === 401) {
+      if (
+        opRes.status === 401 ||
+        savedRes.status === 401 ||
+        appRes.status === 401
+      ) {
         throw new Error("Session expired. Please login again.");
       }
 
@@ -40,11 +44,34 @@ export default function Explore({ token }) {
       const savedData = await savedRes.json();
       const appData = await appRes.json();
 
-      setOpportunities(Array.isArray(opData) ? opData : []);
+      // Remove duplicate and invalid sample opportunities
+      const unique = new Map();
+
+      (Array.isArray(opData) ? opData : []).forEach(item => {
+        const title = String(item.title || "").trim();
+        const company = String(item.company || "").trim();
+
+        if (
+          !title ||
+          !company ||
+          title.toLowerCase() === "string" ||
+          company.toLowerCase() === "string"
+        ) {
+          return;
+        }
+
+        const key = `${title.toLowerCase()}-${company.toLowerCase()}`;
+
+        if (!unique.has(key)) {
+          unique.set(key, item);
+        }
+      });
+
+      setOpportunities([...unique.values()]);
 
       setSaved(
         Array.isArray(savedData)
-          ? savedData.map(item => item.opportunity_id)
+          ? savedData.map(item => Number(item.opportunity_id))
           : []
       );
 
@@ -57,6 +84,7 @@ export default function Explore({ token }) {
             }))
           : []
       );
+
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -74,7 +102,7 @@ export default function Explore({ token }) {
     try {
       setMessage("");
 
-      const isSaved = saved.includes(id);
+      const isSaved = saved.includes(Number(id));
 
       const response = await fetch(
         `${API}/saved-opportunities/${id}`,
@@ -91,20 +119,21 @@ export default function Explore({ token }) {
       }
 
       if (!response.ok) {
-        throw new Error("Save action failed");
+        throw new Error("Save action failed.");
       }
 
       setSaved(previous =>
         isSaved
-          ? previous.filter(item => item !== id)
-          : [...previous, id]
+          ? previous.filter(item => item !== Number(id))
+          : [...previous, Number(id)]
       );
 
       setMessage(
         isSaved
-          ? "Opportunity removed from saved list"
-          : "Opportunity saved successfully"
+          ? "Opportunity removed from saved list."
+          : "Opportunity saved successfully!"
       );
+
     } catch (error) {
       setMessage(error.message);
     }
@@ -140,16 +169,19 @@ export default function Explore({ token }) {
         );
       }
 
+      const newApplication = await response.json();
+
       setApplied(previous => [
         ...previous,
         {
-          id: item.id,
-          title: item.title,
-          company: item.company
+          id: newApplication.opportunity_id ?? item.id,
+          title: newApplication.title ?? item.title,
+          company: newApplication.company ?? item.company
         }
       ]);
 
       setMessage("Application submitted successfully!");
+
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -159,10 +191,15 @@ export default function Explore({ token }) {
 
   function isApplied(item) {
     return applied.some(application =>
-      application.id === item.id ||
       (
-        application.title === item.title &&
-        application.company === item.company
+        application.id != null &&
+        Number(application.id) === Number(item.id)
+      ) ||
+      (
+        application.title?.trim().toLowerCase() ===
+          item.title?.trim().toLowerCase() &&
+        application.company?.trim().toLowerCase() ===
+          item.company?.trim().toLowerCase()
       )
     );
   }
@@ -175,8 +212,12 @@ export default function Explore({ token }) {
   ];
 
   const filtered = opportunities.filter(item => {
+    const skills = Array.isArray(item.skills)
+      ? item.skills.join(" ")
+      : item.skills || "";
+
     const text =
-      `${item.title} ${item.company} ${item.skills}`.toLowerCase();
+      `${item.title} ${item.company} ${skills}`.toLowerCase();
 
     const matchesSearch = text.includes(search.toLowerCase());
 
@@ -191,42 +232,37 @@ export default function Explore({ token }) {
   }
 
   return (
-    <section>
-      <h1>Explore Opportunities 🔍</h1>
+    <section className="explore-page">
 
-      <p className="muted">
-        Find internships and opportunities for your career.
-      </p>
+      <div className="explore-heading">
+        <div>
+          <h1>Explore Opportunities 🔍</h1>
+          <p className="muted">
+            Find internships and opportunities for your career.
+          </p>
+        </div>
 
-      <div
-        style={{
-          display: "flex",
-          gap: 12,
-          marginBottom: 24,
-          flexWrap: "wrap"
-        }}
-      >
+        <button
+          className="explore-refresh"
+          onClick={loadData}
+          disabled={loading}
+        >
+          {loading ? "Loading..." : "↻ Refresh"}
+        </button>
+      </div>
+
+      <div className="explore-toolbar">
         <input
+          className="explore-search"
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search by title, company or skill..."
-          style={{
-            flex: 1,
-            minWidth: 200,
-            padding: 13,
-            border: "1px solid #ddd",
-            borderRadius: 8
-          }}
         />
 
         <select
+          className="explore-category"
           value={category}
           onChange={e => setCategory(e.target.value)}
-          style={{
-            padding: 13,
-            border: "1px solid #ddd",
-            borderRadius: 8
-          }}
         >
           {categories.map(item => (
             <option key={item} value={item}>
@@ -237,106 +273,125 @@ export default function Explore({ token }) {
       </div>
 
       {message && (
-        <p style={{ marginBottom: 15 }}>{message}</p>
+        <p className="explore-message">
+          {message}
+        </p>
       )}
 
       {loading ? (
         <p>Loading opportunities...</p>
-      ) : filtered.length === 0 ? (
-        <p>No opportunities found.</p>
       ) : (
-        <div className="opportunity-grid">
-          {filtered.map(item => (
-            <article
-              key={item.id}
-              style={{
-                background: "white",
-                padding: 22,
-                borderRadius: 13,
-                border: "1px solid #e5e7eb",
-                marginBottom: 16
-              }}
-            >
-              <span style={{ color: "#4f46e5", fontSize: 13 }}>
-                {item.category}
-              </span>
+        <>
+          <p className="explore-count">
+            Showing {filtered.length} opportunities
+          </p>
 
-              <h2 style={{ margin: "12px 0" }}>
-                {item.title}
-              </h2>
+          {filtered.length === 0 ? (
+            <div className="explore-empty">
+              <h2>No opportunities found</h2>
+              <p>Try another search or category.</p>
+            </div>
+          ) : (
+            <div className="opportunity-grid">
+              {filtered.map(item => {
+                const isSaved = saved.includes(Number(item.id));
+                const hasApplied = isApplied(item);
 
-              <h4 style={{ color: "#64748b" }}>
-                {item.company}
-              </h4>
+                const skills = Array.isArray(item.skills)
+                  ? item.skills
+                  : String(item.skills || "")
+                      .split(",")
+                      .map(skill => skill.trim())
+                      .filter(Boolean);
 
-              <p style={{ margin: "14px 0", lineHeight: 1.6 }}>
-                {item.description ||
-                  "Explore this opportunity and learn more."}
-              </p>
-
-              <p style={{ fontSize: 14, color: "#64748b" }}>
-                Skills: {item.skills || "Not specified"}
-              </p>
-
-              <p style={{ margin: "12px 0", fontSize: 14 }}>
-                Deadline: {item.deadline || "Not specified"}
-              </p>
-
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button
-                  onClick={() => toggleSave(item.id)}
-                  style={{
-                    padding: "10px 16px",
-                    borderRadius: 8,
-                    border: "1px solid #4f46e5",
-                    background: saved.includes(item.id) ? "#e0e7ff" : "white",
-                    color: "#3730a3",
-                    cursor: "pointer"
-                  }}
-                >
-                  {saved.includes(item.id) ? "♥ Saved" : "♡ Save"}
-                </button>
-
-                <button
-                  onClick={() => applyOpportunity(item)}
-                  disabled={isApplied(item) || applying === item.id}
-                  style={{
-                    padding: "10px 16px",
-                    borderRadius: 8,
-                    border: "none",
-                    background: isApplied(item) ? "#16a34a" : "#4f46e5",
-                    color: "white",
-                    cursor: isApplied(item) ? "default" : "pointer",
-                    opacity: applying === item.id ? 0.7 : 1
-                  }}
-                >
-                  {applying === item.id
-                    ? "Applying..."
-                    : isApplied(item)
-                    ? "Applied ✓"
-                    : "Apply Now"}
-                </button>
-
-                {item.application_link && (
-                  <a
-                    href={item.application_link}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      padding: "10px 16px",
-                      background: "#64748b",
-                      color: "white",
-                      borderRadius: 8,
-                      textDecoration: "none"
-                    }}
+                return (
+                  <article
+                    className="opportunity-card"
+                    key={item.id}
                   >
-                    External Link
-                  </a>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                    <div className="opportunity-top">
+                      <span className="opportunity-category">
+                        {item.category || "Internship"}
+                      </span>
+
+                      <button
+                        className={`save-btn ${isSaved ? "saved" : ""}`}
+                        onClick={() => toggleSave(item.id)}
+                      >
+                        {isSaved ? "♥ Saved" : "♡ Save"}
+                      </button>
+                    </div>
+
+                    <h2 className="opportunity-title">
+                      {item.title}
+                    </h2>
+
+                    <h4 className="opportunity-company">
+                      {item.company}
+                    </h4>
+
+                    <p className="opportunity-description">
+                      {item.description ||
+                        "Explore this opportunity and learn more."}
+                    </p>
+
+                    <div className="opportunity-skills">
+                      <strong>Required Skills</strong>
+
+                      <div className="skill-tags">
+                        {skills.length > 0 ? (
+                          skills.map((skill, index) => (
+                            <span key={`${skill}-${index}`}>
+                              {skill}
+                            </span>
+                          ))
+                        ) : (
+                          <span>Not specified</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="opportunity-deadline">
+                      <span>📅 Application Deadline</span>
+                      <strong>
+                        {item.deadline || "Not specified"}
+                      </strong>
+                    </div>
+
+                    <div className="opportunity-buttons">
+                      <button
+                        className={`apply-btn ${
+                          hasApplied ? "applied" : ""
+                        }`}
+                        onClick={() => applyOpportunity(item)}
+                        disabled={
+                          hasApplied || applying === item.id
+                        }
+                      >
+                        {applying === item.id
+                          ? "Applying..."
+                          : hasApplied
+                          ? "Applied ✓"
+                          : "Apply Now"}
+                      </button>
+
+                      {item.application_link && (
+                        <a
+                          className="external-btn"
+                          href={item.application_link}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          External Link ↗
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

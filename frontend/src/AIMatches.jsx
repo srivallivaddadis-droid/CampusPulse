@@ -11,9 +11,7 @@ function AIMatches({ token }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (token) {
-      loadMatches();
-    }
+    if (token) loadMatches();
   }, [token]);
 
   async function loadMatches() {
@@ -42,9 +40,26 @@ function AIMatches({ token }) {
       const opportunityData = await opportunityResponse.json();
       const profileData = await profileResponse.json();
 
-      setOpportunities(
-        Array.isArray(opportunityData) ? opportunityData : []
+      const validOpportunities = Array.isArray(opportunityData)
+        ? opportunityData.filter(item =>
+            item &&
+            item.title &&
+            item.company &&
+            item.title.toLowerCase() !== "string" &&
+            item.company.toLowerCase() !== "string"
+          )
+        : [];
+
+      const uniqueOpportunities = Array.from(
+        new Map(
+          validOpportunities.map(item => [
+            `${item.title.trim().toLowerCase()}-${item.company.trim().toLowerCase()}`,
+            item
+          ])
+        ).values()
       );
+
+      setOpportunities(uniqueOpportunities);
       setProfile(profileData);
     } catch (err) {
       setError(err.message || "Could not load AI matches.");
@@ -53,31 +68,33 @@ function AIMatches({ token }) {
     }
   }
 
+  function getSkills(value) {
+    if (Array.isArray(value)) {
+      return value.map(skill => String(skill).trim().toLowerCase()).filter(Boolean);
+    }
+
+    if (typeof value === "string") {
+      return value.split(",").map(skill => skill.trim().toLowerCase()).filter(Boolean);
+    }
+
+    return [];
+  }
+
   function calculateMatch(opportunity) {
-    const studentSkills = (profile?.skills || "")
-      .toLowerCase()
-      .split(",")
-      .map(skill => skill.trim())
-      .filter(Boolean);
+    const studentSkills = getSkills(profile?.skills);
+    const requiredSkills = getSkills(opportunity.skills);
 
-    const requiredSkills = (opportunity.skills || "")
-      .toLowerCase()
-      .split(",")
-      .map(skill => skill.trim())
-      .filter(Boolean);
-
-    if (requiredSkills.length === 0) return 50;
+    if (!requiredSkills.length || !studentSkills.length) return 0;
 
     const matched = requiredSkills.filter(skill =>
       studentSkills.some(studentSkill =>
+        studentSkill === skill ||
         studentSkill.includes(skill) ||
         skill.includes(studentSkill)
       )
     );
 
-    return Math.round(
-      (matched.length / requiredSkills.length) * 100
-    );
+    return Math.round((matched.length / requiredSkills.length) * 100);
   }
 
   async function applyOpportunity(opportunity) {
@@ -113,11 +130,7 @@ function AIMatches({ token }) {
   }
 
   if (loading) {
-    return (
-      <div className="ai-loading">
-        Finding your best matches...
-      </div>
-    );
+    return <div className="ai-loading">Finding your best matches...</div>;
   }
 
   if (error) {
@@ -133,6 +146,12 @@ function AIMatches({ token }) {
     (a, b) => calculateMatch(b) - calculateMatch(a)
   );
 
+  const goodMatches = sortedMatches.filter(
+    item => calculateMatch(item) >= 50
+  ).length;
+
+  const studentSkills = getSkills(profile?.skills);
+
   return (
     <div className="ai-matches">
       <div className="ai-header">
@@ -141,9 +160,7 @@ function AIMatches({ token }) {
           <p>Discover opportunities matching your skills.</p>
         </div>
 
-        <button onClick={loadMatches}>
-          Refresh Matches
-        </button>
+        <button onClick={loadMatches}>Refresh Matches</button>
       </div>
 
       <div className="ai-summary">
@@ -153,27 +170,17 @@ function AIMatches({ token }) {
         </div>
 
         <div className="ai-stat">
-          <h2>
-            {sortedMatches.filter(
-              item => calculateMatch(item) >= 50
-            ).length}
-          </h2>
+          <h2>{goodMatches}</h2>
           <p>Good Matches</p>
         </div>
 
         <div className="ai-stat">
-          <h2>
-            {profile?.skills
-              ? profile.skills.split(",").filter(Boolean).length
-              : 0}
-          </h2>
+          <h2>{studentSkills.length}</h2>
           <p>Your Skills</p>
         </div>
       </div>
 
-      <h2 className="ai-section-title">
-        Recommended For You
-      </h2>
+      <h2 className="ai-section-title">Recommended For You</h2>
 
       {sortedMatches.length === 0 ? (
         <p className="ai-empty">
@@ -191,16 +198,12 @@ function AIMatches({ token }) {
                     {opportunity.category || "Opportunity"}
                   </span>
 
-                  <span className="ai-score">
-                    {score}% Match
-                  </span>
+                  <span className="ai-score">{score}% Match</span>
                 </div>
 
                 <h3>{opportunity.title}</h3>
 
-                <p className="ai-company">
-                  {opportunity.company}
-                </p>
+                <p className="ai-company">{opportunity.company}</p>
 
                 <div className="ai-progress">
                   <div style={{ width: `${score}%` }} />
@@ -208,12 +211,11 @@ function AIMatches({ token }) {
 
                 <p className="ai-skills">
                   <strong>Required Skills:</strong>{" "}
-                  {opportunity.skills || "Not specified"}
+                  {getSkills(opportunity.skills).join(", ") || "Not specified"}
                 </p>
 
                 <p className="ai-description">
-                  {opportunity.description ||
-                    "Explore this opportunity."}
+                  {opportunity.description || "Explore this opportunity."}
                 </p>
 
                 <button

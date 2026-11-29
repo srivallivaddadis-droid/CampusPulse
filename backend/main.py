@@ -7,7 +7,7 @@ import secrets
 import hmac
 import time
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import FastAPI, Depends, HTTPException
@@ -164,6 +164,51 @@ def student_response(student):
     }
 
 
+# NOTIFICATION HELPER
+def create_notification(
+    db,
+    student_id,
+    title,
+    message,
+    notification_type="General",
+    reference_id=None
+):
+    existing = db.execute(
+        text("""
+            SELECT id FROM notifications
+            WHERE student_id = :student_id
+            AND notification_type = :notification_type
+            AND reference_id IS :reference_id
+        """),
+        {
+            "student_id": student_id,
+            "notification_type": notification_type,
+            "reference_id": reference_id
+        }
+    ).first()
+
+    if existing:
+        return
+
+    db.execute(
+        text("""
+            INSERT INTO notifications
+            (student_id, title, message, notification_type, reference_id)
+            VALUES
+            (:student_id, :title, :message, :notification_type, :reference_id)
+        """),
+        {
+            "student_id": student_id,
+            "title": title,
+            "message": message,
+            "notification_type": notification_type,
+            "reference_id": reference_id
+        }
+    )
+
+    db.commit()
+
+
 # DATABASE SETUP
 def setup_database():
     inspector = inspect(engine)
@@ -198,6 +243,21 @@ def setup_database():
                     "ALTER TABLE applications "
                     "ADD COLUMN opportunity_id INTEGER"
                 ))
+
+    # CREATE NOTIFICATIONS TABLE
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                notification_type TEXT DEFAULT 'General',
+                reference_id INTEGER,
+                is_read INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
 
 
 @app.on_event("startup")
@@ -516,6 +576,15 @@ def create_application(
     db.commit()
     db.refresh(application)
 
+    create_notification(
+        db,
+        student.id,
+        "Application Submitted",
+        f"You applied for {application.title} at {application.company}.",
+        "application_submitted",
+        application.id
+    )
+
     return application
 
 
@@ -537,9 +606,21 @@ def update_application(
             detail="Application not found"
         )
 
+    old_status = application.status
     application.status = data.status
+
     db.commit()
     db.refresh(application)
+
+    if old_status != data.status:
+        create_notification(
+            db,
+            student.id,
+            "Application Status Updated",
+            f"{application.title} status changed to {data.status}.",
+            "application_status",
+            application.id
+        )
 
     return application
 
@@ -689,6 +770,105 @@ def delete_calendar_event(
     return {"message": "Event deleted"}
 
 
+# NOTIFICATIONS
+@app.get("/notifications")
+def get_notifications(
+    student=Depends(get_current_student),
+    db: Session = Depends(get_db)
+):
+    today = date.today()
+    upcoming_date = today + timedelta(days=7)
+
+    opportunities = db.query(models.Opportunity).all()
+
+    for opportunity in opportunities:
+        if opportunity.deadline:
+            deadline = opportunity.deadline
+
+            if isinstance(deadline, str):
+                deadline = date.fromisoformat(deadline)
+
+            if today <= deadline <= upcoming_date:
+                create_notification(
+                    db,
+                    student.id,
+                    "Upcoming Opportunity Deadline",
+                    f"{opportunity.title} at {opportunity.company} has a deadline on {deadline}.",
+                    "deadline",
+                    opportunity.id
+                )
+
+    result = db.execute(
+        text("""
+            SELECT * FROM notifications
+            WHERE student_id = :student_id
+            ORDER BY created_at DESC, id DESC
+        """),
+        {"student_id": student.id}
+    ).mappings().all()
+
+    return [dict(item) for item in result]
+
+
+@app.post("/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: int,
+    student=Depends(get_current_student),
+    db: Session = Depends(get_db)
+):
+    result = db.execute(
+        text("""
+            UPDATE notifications
+            SET is_read = 1
+            WHERE id = :notification_id
+            AND student_id = :student_id
+        """),
+        {
+            "notification_id": notification_id,
+            "student_id": student.id
+        }
+    )
+
+    if result.rowcount == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification not found"
+        )
+
+    db.commit()
+
+    return {"message": "Notification marked as read"}
+
+
+@app.delete("/notifications/{notification_id}")
+def delete_notification(
+    notification_id: int,
+    student=Depends(get_current_student),
+    db: Session = Depends(get_db)
+):
+    result = db.execute(
+        text("""
+            DELETE FROM notifications
+            WHERE id = :notification_id
+            AND student_id = :student_id
+        """),
+        {
+            "notification_id": notification_id,
+            "student_id": student.id
+        }
+    )
+
+    if result.rowcount == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification not found"
+        )
+
+    db.commit()
+
+    return {"message": "Notification deleted"}
+
+
 # DASHBOARD STATS
 @app.get("/stats")
 def get_stats(
@@ -709,9 +889,18 @@ def get_stats(
         models.CalendarEvent.student_id == student.id
     ).count()
 
+    unread_notifications = db.execute(
+        text("""
+            SELECT COUNT(*) FROM notifications
+            WHERE student_id = :student_id AND is_read = 0
+        """),
+        {"student_id": student.id}
+    ).scalar()
+
     return {
         "opportunities": opportunities,
         "saved": saved,
         "applications": applications,
-        "events": events
+        "events": events,
+        "unread_notifications": unread_notifications
     }

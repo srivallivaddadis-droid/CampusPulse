@@ -7,6 +7,7 @@ import Applications from "./Applications";
 import Calendar from "./Calendar";
 import Profile from "./Profile";
 import AIMatches from "./AIMatches";
+import Notifications from "./Notifications";
 import Login from "./Login";
 import Signup from "./Signup";
 
@@ -35,7 +36,8 @@ export default function App() {
     opportunities: 0,
     saved: 0,
     applications: 0,
-    events: 0
+    events: 0,
+    unread_notifications: 0
   });
 
   // RESTORE LOGIN SESSION
@@ -113,7 +115,8 @@ export default function App() {
         opportunities: data.opportunities ?? 0,
         saved: data.saved ?? 0,
         applications: data.applications ?? 0,
-        events: data.events ?? 0
+        events: data.events ?? 0,
+        unread_notifications: data.unread_notifications ?? 0
       });
     } catch (error) {
       console.error("Dashboard loading failed:", error);
@@ -150,8 +153,15 @@ export default function App() {
       opportunities: 0,
       saved: 0,
       applications: 0,
-      events: 0
+      events: 0,
+      unread_notifications: 0
     });
+  }
+
+  // CHANGE PAGE
+  function openPage(pageName) {
+    setPage(pageName);
+    loadStats(token);
   }
 
   // LOADING SCREEN
@@ -185,6 +195,7 @@ export default function App() {
     { name: "My Applications", icon: "📋" },
     { name: "AI Matches", icon: "🤖" },
     { name: "Calendar", icon: "📅" },
+    { name: "Notifications", icon: "🔔" },
     { name: "Profile", icon: "👤" },
     { name: "Settings", icon: "⚙️" }
   ];
@@ -204,12 +215,17 @@ export default function App() {
             className={`menu-item ${
               page === item.name ? "active" : ""
             }`}
-            onClick={() => {
-              setPage(item.name);
-              loadStats(token);
-            }}
+            onClick={() => openPage(item.name)}
           >
             {item.icon} {item.name}
+
+            {item.name === "Notifications" &&
+              notifications &&
+              stats.unread_notifications > 0 && (
+                <span className="sidebar-notification-badge">
+                  {stats.unread_notifications}
+                </span>
+              )}
           </button>
         ))}
 
@@ -228,13 +244,27 @@ export default function App() {
           <div className="user-section">
             <span>Welcome, {user.name}</span>
 
+            {/* NOTIFICATION BELL */}
+            {notifications && (
+              <button
+                className="icon-btn notification-bell"
+                title="Notifications"
+                onClick={() => openPage("Notifications")}
+              >
+                🔔
+
+                {stats.unread_notifications > 0 && (
+                  <span className="notification-badge">
+                    {stats.unread_notifications}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               className="icon-btn"
               title="Settings"
-              onClick={() => {
-                setPage("Settings");
-                loadStats(token);
-              }}
+              onClick={() => openPage("Settings")}
             >
               ⚙️
             </button>
@@ -291,10 +321,7 @@ export default function App() {
 
               <button
                 className="primary-btn"
-                onClick={() => {
-                  setPage("Explore");
-                  loadStats(token);
-                }}
+                onClick={() => openPage("Explore")}
               >
                 Explore Opportunities
               </button>
@@ -320,6 +347,15 @@ export default function App() {
         {/* CALENDAR */}
         {page === "Calendar" && (
           <Calendar token={token} />
+        )}
+
+        {/* NOTIFICATIONS */}
+        {page === "Notifications" && (
+          <Notifications
+            token={token}
+            enabled={notifications}
+            onChange={() => loadStats(token)}
+          />
         )}
 
         {/* PROFILE */}
@@ -354,7 +390,7 @@ export default function App() {
 
               <button
                 className="settings-action"
-                onClick={() => setPage("Profile")}
+                onClick={() => openPage("Profile")}
               >
                 Edit Profile →
               </button>
@@ -388,7 +424,7 @@ export default function App() {
 
                 <div>
                   <h3>Notifications</h3>
-                  <p>Notification preference (display setting)</p>
+                  <p>Show or hide notifications in CampusPulse</p>
                 </div>
               </div>
 
