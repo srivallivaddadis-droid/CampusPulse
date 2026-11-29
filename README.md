@@ -1,34 +1,31 @@
-# CampusPulse 🚀
+# ⚡ CampusPulse
 
-**Student Opportunity and Career Management Platform built using React and FastAPI.**
+### Student Opportunity & Career Management Platform
 
-CampusPulse helps students discover internships and opportunities, manage applications, track important events, and find opportunities that match their skills.
+CampusPulse is a web-based platform designed to help students discover internship opportunities, manage applications, track important career events, and find opportunities matching their skills.
 
 ## ✨ Features
 
-- Student Signup and Login
-- Dashboard with opportunity statistics
-- Explore internship and career opportunities
-- Save interesting opportunities
-- Track job and internship applications
-- AI-Based Skill Matching
-- Calendar for important events and deadlines
-- Student Profile Management
-- Light and Dark Mode
+- 🔐 **User Authentication** – Student signup and login.
+- 📊 **Dashboard** – View opportunity and application statistics.
+- 🔍 **Explore Opportunities** – Browse, search, and filter internships.
+- ❤️ **Save Opportunities** – Bookmark interesting opportunities.
+- 📋 **My Applications** – Track applications and update their status.
+- 🤖 **AI Career Matches** – Match student skills with opportunity requirements.
+- 📅 **Calendar** – Organize interviews, workshops, exams, and deadlines.
+- 🔔 **Notifications** – Receive application and deadline updates.
+- 👤 **Student Profile** – Manage personal and skill information.
+- ⚙️ **Settings** – Manage appearance and notification preferences.
+- 🌙 **Dark Mode** – Switch between light and dark themes.
 
 ## 🛠️ Tech Stack
 
-**Frontend**
-- React.js
-- Vite
-- JavaScript
-- CSS
-
-**Backend**
-- Python
-- FastAPI
-- SQLAlchemy
-- SQLite
+| Frontend | Backend | Database |
+|---|---|---|
+| React.js | Python | SQLite |
+| Vite | FastAPI | |
+| JavaScript | SQLAlchemy | |
+| CSS | REST API | |
 
 ## 📁 Project Structure
 
@@ -39,17 +36,19 @@ CampusPulse/
 │   ├── main.py
 │   ├── models.py
 │   ├── database.py
+│   ├── notifications.py
 │   └── requirements.txt
 │
 ├── frontend/
-│   ├── src/
 │   ├── public/
+│   ├── src/
 │   └── package.json
 │
-└── .gitignore
+├── .gitignore
+└── README.md
 ```
 
-## ⚙️ How to Run the Project
+## ⚙️ Installation & Setup
 
 ### 1. Clone the repository
 
@@ -58,16 +57,15 @@ git clone https://github.com/srivallivaddadis-droid/CampusPulse.git
 cd CampusPulse
 ```
 
-### 2. Start the Backend
+### 2. Setup Backend
 
 ```bash
 cd backend
 python -m venv venv
 ```
 
-Activate the virtual environment:
+Activate virtual environment on Windows PowerShell:
 
-**Windows PowerShell**
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
@@ -78,7 +76,7 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Start the server:
+Start FastAPI server:
 
 ```bash
 python -m uvicorn main:app --reload
@@ -88,9 +86,9 @@ Backend URL: http://127.0.0.1:8000
 
 API Documentation: http://127.0.0.1:8000/docs
 
-### 3. Start the Frontend
+### 3. Setup Frontend
 
-Open another terminal:
+Open a new terminal:
 
 ```bash
 cd frontend
@@ -102,10 +100,19 @@ Frontend URL: http://localhost:5173
 
 ## 🎯 Project Objective
 
-The main objective of CampusPulse is to provide students with a centralized platform to discover career opportunities, organize applications, and manage their professional growth.
+The objective of CampusPulse is to provide students with a centralized platform for career opportunity discovery and application management. It helps students organize their career activities and identify opportunities based on their skills.
 
 ## 👩‍💻 Developed By
 
-**Srivalli**  
+**Srivalli**
+
 CSE – Artificial Intelligence and Machine Learning  
 Pragati Engineering College
+
+## 📌 Repository
+
+[CampusPulse – GitHub](https://github.com/srivallivaddadis-droid/CampusPulse)
+
+---
+
+*CampusPulse – Discover opportunities. Track progress. Build your career.* 🚀
