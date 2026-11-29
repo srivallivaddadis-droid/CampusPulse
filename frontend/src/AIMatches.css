@@ -1,0 +1,159 @@
+
+.ai-matches {
+  padding: 30px;
+  color: #1e293b;
+}
+
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.ai-header h1 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.ai-header p {
+  color: #64748b;
+}
+
+.ai-header button,
+.ai-apply {
+  background: #635bdb;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ai-header button:hover,
+.ai-apply:hover {
+  background: #4f46c8;
+}
+
+.ai-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 35px;
+}
+
+.ai-stat {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+
+.ai-stat h2 {
+  color: #635bdb;
+  font-size: 28px;
+}
+
+.ai-stat p {
+  color: #64748b;
+  margin-top: 6px;
+}
+
+.ai-section-title {
+  margin-bottom: 20px;
+}
+
+.ai-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 22px;
+}
+
+.ai-card {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+}
+
+.ai-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.ai-category {
+  background: #ede9fe;
+  color: #635bdb;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.ai-score {
+  color: #15803d;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+.ai-card h3 {
+  margin-bottom: 7px;
+}
+
+.ai-company {
+  color: #64748b;
+  margin-bottom: 15px;
+}
+
+.ai-progress {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.ai-progress div {
+  height: 100%;
+  background: #635bdb;
+  border-radius: 10px;
+}
+
+.ai-skills,
+.ai-description {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+  color: #475569;
+}
+
+.ai-apply {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.ai-loading,
+.ai-error,
+.ai-empty {
+  padding: 30px;
+  text-align: center;
+  color: #64748b;
+}
+
+@media (max-width: 650px) {
+  .ai-matches {
+    padding: 15px;
+  }
+
+  .ai-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ai-summary {
+    grid-template-columns: 1fr;
+  }
+}
