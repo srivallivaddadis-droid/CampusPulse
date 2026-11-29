@@ -16,9 +16,11 @@ export default function App() {
   const [page, setPage] = useState("Dashboard");
   const [authPage, setAuthPage] = useState("login");
   const [user, setUser] = useState(null);
+
   const [token, setToken] = useState(
     () => localStorage.getItem("campuspulse_token")
   );
+
   const [authLoading, setAuthLoading] = useState(true);
 
   const [darkMode, setDarkMode] = useState(
@@ -36,6 +38,7 @@ export default function App() {
     events: 0
   });
 
+  // RESTORE LOGIN SESSION
   useEffect(() => {
     async function restoreSession() {
       if (!token) {
@@ -45,14 +48,18 @@ export default function App() {
 
       try {
         const response = await fetch(`${API}/me`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
         });
 
-        if (!response.ok) throw new Error("Session expired");
+        if (!response.ok) {
+          throw new Error("Session expired");
+        }
 
         const student = await response.json();
         setUser(student);
-      } catch {
+      } catch (error) {
         localStorage.removeItem("campuspulse_token");
         setToken(null);
         setUser(null);
@@ -64,6 +71,7 @@ export default function App() {
     restoreSession();
   }, []);
 
+  // SAVE THEME
   useEffect(() => {
     localStorage.setItem(
       "campuspulse_theme",
@@ -71,6 +79,7 @@ export default function App() {
     );
   }, [darkMode]);
 
+  // SAVE NOTIFICATION PREFERENCE
   useEffect(() => {
     localStorage.setItem(
       "campuspulse_notifications",
@@ -78,12 +87,15 @@ export default function App() {
     );
   }, [notifications]);
 
+  // LOAD DASHBOARD STATISTICS
   async function loadStats(currentToken = token) {
     if (!currentToken) return;
 
     try {
       const response = await fetch(`${API}/stats`, {
-        headers: { Authorization: `Bearer ${currentToken}` }
+        headers: {
+          Authorization: `Bearer ${currentToken}`
+        }
       });
 
       if (response.status === 401) {
@@ -91,38 +103,49 @@ export default function App() {
         return;
       }
 
-      if (response.ok) {
-        const data = await response.json();
-        setStats({
-          opportunities: data.opportunities ?? 0,
-          saved: data.saved ?? 0,
-          applications: data.applications ?? 0,
-          events: data.events ?? 0
-        });
+      if (!response.ok) {
+        throw new Error("Could not load dashboard statistics");
       }
+
+      const data = await response.json();
+
+      setStats({
+        opportunities: data.opportunities ?? 0,
+        saved: data.saved ?? 0,
+        applications: data.applications ?? 0,
+        events: data.events ?? 0
+      });
     } catch (error) {
       console.error("Dashboard loading failed:", error);
     }
   }
 
+  // REFRESH STATS AFTER LOGIN
   useEffect(() => {
-    if (user && token) loadStats(token);
+    if (user && token) {
+      loadStats(token);
+    }
   }, [user, token]);
 
+  // LOGIN
   function handleLogin(student, newToken) {
     localStorage.setItem("campuspulse_token", newToken);
+
     setToken(newToken);
     setUser(student);
     setPage("Dashboard");
     setAuthPage("login");
   }
 
+  // LOGOUT
   function handleLogout() {
     localStorage.removeItem("campuspulse_token");
+
     setToken(null);
     setUser(null);
     setPage("Dashboard");
     setAuthPage("login");
+
     setStats({
       opportunities: 0,
       saved: 0,
@@ -131,6 +154,7 @@ export default function App() {
     });
   }
 
+  // LOADING SCREEN
   if (authLoading) {
     return (
       <div className="auth-page">
@@ -139,6 +163,7 @@ export default function App() {
     );
   }
 
+  // LOGIN AND SIGNUP
   if (!user) {
     return authPage === "signup" ? (
       <Signup
@@ -153,6 +178,7 @@ export default function App() {
     );
   }
 
+  // SIDEBAR MENU
   const menu = [
     { name: "Dashboard", icon: "▦" },
     { name: "Explore", icon: "🔍" },
@@ -165,17 +191,22 @@ export default function App() {
 
   return (
     <div className={`app-layout ${darkMode ? "dark-theme" : ""}`}>
+
+      {/* SIDEBAR */}
       <aside className="sidebar">
         <h2 className="brand">⚡ CampusPulse</h2>
+
         <p className="menu-title">MENU</p>
 
         {menu.map(item => (
           <button
             key={item.name}
-            className={`menu-item ${page === item.name ? "active" : ""}`}
+            className={`menu-item ${
+              page === item.name ? "active" : ""
+            }`}
             onClick={() => {
               setPage(item.name);
-              loadStats();
+              loadStats(token);
             }}
           >
             {item.icon} {item.name}
@@ -187,60 +218,83 @@ export default function App() {
         </div>
       </aside>
 
+      {/* MAIN CONTENT */}
       <main className="main-content">
+
+        {/* TOPBAR */}
         <header className="topbar">
           <h3>{page}</h3>
 
           <div className="user-section">
             <span>Welcome, {user.name}</span>
+
             <button
               className="icon-btn"
               title="Settings"
-              onClick={() => setPage("Settings")}
+              onClick={() => {
+                setPage("Settings");
+                loadStats(token);
+              }}
             >
               ⚙️
             </button>
-            <button className="logout-btn" onClick={handleLogout}>
+
+            <button
+              className="logout-btn"
+              onClick={handleLogout}
+            >
               Logout
             </button>
           </div>
         </header>
 
+        {/* DASHBOARD */}
         {page === "Dashboard" && (
           <section>
             <h1>Welcome to CampusPulse 🚀</h1>
+
             <p className="muted">
               Your student opportunity dashboard
             </p>
 
             <div className="stats-grid">
+
               <div className="stat-card">
                 <span>Total Opportunities</span>
                 <h2>{stats.opportunities}</h2>
               </div>
+
               <div className="stat-card">
                 <span>Saved Opportunities</span>
                 <h2>{stats.saved}</h2>
               </div>
+
               <div className="stat-card">
                 <span>Applications</span>
                 <h2>{stats.applications}</h2>
               </div>
+
               <div className="stat-card">
                 <span>Calendar Events</span>
                 <h2>{stats.events}</h2>
               </div>
+
             </div>
 
             <div className="welcome-card">
               <h2>Build your career with CampusPulse</h2>
+
               <p>
                 Explore internships, track applications and discover
                 opportunities matching your skills.
               </p>
+
               <button
                 className="primary-btn"
-                onClick={() => setPage("Explore")}
+                onClick={() => {
+                  setPage("Explore");
+                  loadStats(token);
+                }}
               >
                 Explore Opportunities
               </button>
@@ -248,32 +302,56 @@ export default function App() {
           </section>
         )}
 
-        {page === "Explore" && <Explore token={token} />}
+        {/* EXPLORE */}
+        {page === "Explore" && (
+          <Explore token={token} />
+        )}
+
+        {/* APPLICATIONS */}
         {page === "My Applications" && (
           <Applications token={token} />
         )}
-        {page === "AI Matches" && <AIMatches token={token} />}
-        {page === "Calendar" && <Calendar token={token} />}
-        {page === "Profile" && (
-          <Profile token={token} onUserUpdate={setUser} />
+
+        {/* AI MATCHES */}
+        {page === "AI Matches" && (
+          <AIMatches token={token} />
         )}
 
+        {/* CALENDAR */}
+        {page === "Calendar" && (
+          <Calendar token={token} />
+        )}
+
+        {/* PROFILE */}
+        {page === "Profile" && (
+          <Profile
+            token={token}
+            onUserUpdate={setUser}
+          />
+        )}
+
+        {/* SETTINGS */}
         {page === "Settings" && (
           <section className="settings-page">
+
             <h1>Settings ⚙️</h1>
+
             <p className="muted">
               Manage your CampusPulse preferences
             </p>
 
+            {/* ACCOUNT */}
             <div className="settings-card">
               <div className="settings-info">
                 <div className="settings-icon">👤</div>
+
                 <div>
                   <h3>Account Information</h3>
                   <p>{user.name}</p>
                   <small>{user.email}</small>
                 </div>
               </div>
+
               <button
                 className="settings-action"
                 onClick={() => setPage("Profile")}
@@ -282,46 +360,59 @@ export default function App() {
               </button>
             </div>
 
+            {/* APPEARANCE */}
             <div className="settings-card">
               <div className="settings-info">
                 <div className="settings-icon">🌙</div>
+
                 <div>
                   <h3>Appearance</h3>
                   <p>Switch between light and dark mode</p>
                 </div>
               </div>
+
               <button
-                className={`toggle-btn ${darkMode ? "toggle-on" : ""}`}
-                onClick={() => setDarkMode(!darkMode)}
+                className={`toggle-btn ${
+                  darkMode ? "toggle-on" : ""
+                }`}
+                onClick={() => setDarkMode(previous => !previous)}
               >
                 {darkMode ? "Dark Mode: ON" : "Light Mode: ON"}
               </button>
             </div>
 
+            {/* NOTIFICATIONS */}
             <div className="settings-card">
               <div className="settings-info">
                 <div className="settings-icon">🔔</div>
+
                 <div>
                   <h3>Notifications</h3>
                   <p>Notification preference (display setting)</p>
                 </div>
               </div>
+
               <button
-                className={`toggle-btn ${notifications ? "toggle-on" : ""}`}
-                onClick={() => setNotifications(!notifications)}
+                className={`toggle-btn ${
+                  notifications ? "toggle-on" : ""
+                }`}
+                onClick={() => setNotifications(previous => !previous)}
               >
                 {notifications ? "Enabled" : "Disabled"}
               </button>
             </div>
 
+            {/* PRIVACY */}
             <div className="settings-card">
               <div className="settings-info">
                 <div className="settings-icon">🔒</div>
+
                 <div>
                   <h3>Privacy & Security</h3>
                   <p>Your account session is protected by login</p>
                 </div>
               </div>
+
               <button
                 className="settings-action"
                 onClick={handleLogout}
@@ -330,13 +421,20 @@ export default function App() {
               </button>
             </div>
 
+            {/* ABOUT */}
             <div className="settings-about">
               <h3>⚡ CampusPulse</h3>
-              <p>Student Opportunity & Career Management Platform</p>
+
+              <p>
+                Student Opportunity & Career Management Platform
+              </p>
+
               <small>Version 1.0.0</small>
             </div>
+
           </section>
         )}
+
       </main>
     </div>
   );

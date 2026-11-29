@@ -8,7 +8,9 @@ export default function Explore({ token }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [saved, setSaved] = useState([]);
+  const [applied, setApplied] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [applying, setApplying] = useState(null);
   const [message, setMessage] = useState("");
 
   async function loadData() {
@@ -16,34 +18,43 @@ export default function Explore({ token }) {
       setLoading(true);
       setMessage("");
 
-      const [opRes, savedRes] = await Promise.all([
+      const headers = {
+        Authorization: `Bearer ${token}`
+      };
+
+      const [opRes, savedRes, appRes] = await Promise.all([
         fetch(`${API}/opportunities`),
-        fetch(`${API}/saved-opportunities`, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        })
+        fetch(`${API}/saved-opportunities`, { headers }),
+        fetch(`${API}/applications`, { headers })
       ]);
 
-      if (!opRes.ok) {
-        throw new Error("Could not load opportunities");
-      }
-
-      if (savedRes.status === 401) {
+      if (opRes.status === 401 || savedRes.status === 401 || appRes.status === 401) {
         throw new Error("Session expired. Please login again.");
       }
 
-      if (!savedRes.ok) {
-        throw new Error("Could not load saved opportunities");
+      if (!opRes.ok || !savedRes.ok || !appRes.ok) {
+        throw new Error("Could not load data.");
       }
 
       const opData = await opRes.json();
       const savedData = await savedRes.json();
+      const appData = await appRes.json();
 
       setOpportunities(Array.isArray(opData) ? opData : []);
+
       setSaved(
         Array.isArray(savedData)
           ? savedData.map(item => item.opportunity_id)
+          : []
+      );
+
+      setApplied(
+        Array.isArray(appData)
+          ? appData.map(item => ({
+              id: item.opportunity_id,
+              title: item.title,
+              company: item.company
+            }))
           : []
       );
     } catch (error) {
@@ -97,6 +108,63 @@ export default function Explore({ token }) {
     } catch (error) {
       setMessage(error.message);
     }
+  }
+
+  async function applyOpportunity(item) {
+    try {
+      setApplying(item.id);
+      setMessage("");
+
+      const response = await fetch(`${API}/applications`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          opportunity_id: item.id,
+          title: item.title,
+          company: item.company,
+          status: "Applied"
+        })
+      });
+
+      if (response.status === 401) {
+        throw new Error("Session expired. Please login again.");
+      }
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.detail || "Could not apply. Please try again."
+        );
+      }
+
+      setApplied(previous => [
+        ...previous,
+        {
+          id: item.id,
+          title: item.title,
+          company: item.company
+        }
+      ]);
+
+      setMessage("Application submitted successfully!");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setApplying(null);
+    }
+  }
+
+  function isApplied(item) {
+    return applied.some(application =>
+      application.id === item.id ||
+      (
+        application.title === item.title &&
+        application.company === item.company
+      )
+    );
   }
 
   const categories = [
@@ -221,13 +289,32 @@ export default function Explore({ token }) {
                     padding: "10px 16px",
                     borderRadius: 8,
                     border: "1px solid #4f46e5",
-                    background: saved.includes(item.id)
-                      ? "#e0e7ff"
-                      : "white",
-                    color: "#3730a3"
+                    background: saved.includes(item.id) ? "#e0e7ff" : "white",
+                    color: "#3730a3",
+                    cursor: "pointer"
                   }}
                 >
                   {saved.includes(item.id) ? "♥ Saved" : "♡ Save"}
+                </button>
+
+                <button
+                  onClick={() => applyOpportunity(item)}
+                  disabled={isApplied(item) || applying === item.id}
+                  style={{
+                    padding: "10px 16px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: isApplied(item) ? "#16a34a" : "#4f46e5",
+                    color: "white",
+                    cursor: isApplied(item) ? "default" : "pointer",
+                    opacity: applying === item.id ? 0.7 : 1
+                  }}
+                >
+                  {applying === item.id
+                    ? "Applying..."
+                    : isApplied(item)
+                    ? "Applied ✓"
+                    : "Apply Now"}
                 </button>
 
                 {item.application_link && (
@@ -237,13 +324,13 @@ export default function Explore({ token }) {
                     rel="noreferrer"
                     style={{
                       padding: "10px 16px",
-                      background: "#4f46e5",
+                      background: "#64748b",
                       color: "white",
                       borderRadius: 8,
                       textDecoration: "none"
                     }}
                   >
-                    View Application
+                    External Link
                   </a>
                 )}
               </div>
